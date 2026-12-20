@@ -263,7 +263,7 @@ For Codex, use `~/.codex/skills/is-agent-ready`. Then ask, for example:
 
 For repeat visits, ask the skill to [refresh the site](references/refresh.md). It compares verified facts with the last local snapshot and flags sources it couldn’t check.
 
-The other guides cover [how to serve a site to agents](references/delivery.md), [how to build an agent with sign-up](references/agent.md), [how to do that on Cloudflare](references/cloudflare.md) and [what to check before and after a release](references/release.md).
+Before a site goes live, ask for the [launch check](references/launch.md). The other guides cover [how to serve a site to agents](references/delivery.md), [how to build an agent with sign-up](references/agent.md), [how to do that on Cloudflare](references/cloudflare.md) and [what to check before and after a release](references/release.md).
 
 ## Security and privacy
 

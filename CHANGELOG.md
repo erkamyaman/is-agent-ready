@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a launch guide to the skill: what stops a launch, checks across many pages, PageSpeed, Ahrefs, Bing Webmaster Tools, IndexNow, Yandex, cookie banners, mail records and legal pages.
+
 - Track branded and unbranded AI citations across engines. Compare matched snapshots offline or collect answers through OpenAI and Perplexity with your own API keys.
 
 - Test whether an interactive agent or an Ollama model can find a fact and quote its source with the opt-in `task` command.

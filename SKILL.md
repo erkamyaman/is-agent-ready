@@ -1,6 +1,6 @@
 ---
 name: is-agent-ready
-description: Audit, implement and verify agent-friendly websites. Use for technical SEO, answer engine optimization (AEO), generative engine optimization (GEO), Markdown negotiation, search for agents, llms.txt, public MCP and WebMCP tools, commerce discovery, Polar and UCP, Poppy personal agent discovery, A2A agents and Agent Cards, agent sign-up with auth.md and OAuth, DNS-AID, Level 5, skill discovery, content freshness, daily or weekly refreshes, changes since the last run, and deployment checks. Use for public website audits and agent-readiness changes.
+description: Audit, implement and verify agent-friendly websites. Use for technical SEO, answer engine optimization (AEO), generative engine optimization (GEO), Markdown negotiation, search for agents, llms.txt, public MCP and WebMCP tools, commerce discovery, Polar and UCP, Poppy personal agent discovery, A2A agents and Agent Cards, agent sign-up with auth.md and OAuth, DNS-AID, Level 5, skill discovery, content freshness, daily or weekly refreshes, changes since the last run, pre-launch checks, PageSpeed and Ahrefs scores, search engine setup, and deployment checks. Use for public website audits and agent-readiness changes.
 ---
 
 # Is Agent Ready
@@ -53,6 +53,10 @@ Record a baseline and repeat against the deployed URL. Verify ambiguous redirect
 Run `cargo run --locked -- audit https://example.com --poppy --json` from the is-agent-ready source checkout. Track the public manifest and issuer settings on repeat visits. Missing Poppy is optional. Verify any redirects or separate issuers manually against [Poppy 1.0 sections 3 and 4](https://personalagentprotocol.org/docs/1.0/spec). Never treat a discovery pass as proof of account access.
 
 Advertise only real web and API surfaces. Check the serving hostname, public MCP URL, issuer, exact resource origin, reciprocal protected_resources, grant types and HTTPS token and revocation URLs. A signed-out site with no issuer returns 404 for the root resource metadata. If an existing issuer serves other clients, retain it and use auth.disabled for signed-out Poppy. Where no Poppy refresh tokens have ever been issued, verify a synthetic refresh returns invalid_grant and revocation succeeds. Check public tool calls without relying on Session claims. Preserve existing A2A authorization and keep private and Pro operations out of discovery. Rerun the live scanner and record Poppy separately from Level 5.
+
+## Launch check
+
+For "is this site ready to go live?", a PageSpeed or Ahrefs score below 100, or setting up Search Console, Bing Webmaster Tools, IndexNow or Yandex, follow the [launch guide](references/launch.md). It also covers duplicate titles across pages, mail records, cookie banners, privacy pages and leftovers. Report what stops the launch, what to fix soon and what could not be checked.
 
 ## Implement
 
