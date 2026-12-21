@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { parseArgs } from "node:util";
 import { resolve, dirname, join, relative, isAbsolute } from "node:path";
-import { existsSync, mkdirSync, writeFileSync, realpathSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync, realpathSync, rmSync } from "node:fs";
 import { stage, improve, configure } from "./build.js";
 import { preview } from "./runtime.js";
 
@@ -81,7 +81,13 @@ async function main() {
   const stack = v.stack || (await detect(url, root));
   if (!["nginx", "cloudflare", "apache"].includes(stack)) throw Error("Unknown stack");
   mkdirSync(out);
-  stage(root, out);
+  try {
+    stage(root, out);
+  } catch (e) {
+    // mkdirSync above created this directory, so it holds only the partial copy.
+    rmSync(out, { recursive: true, force: true });
+    throw e;
+  }
   const before = await preview(out, stack, false, url.origin);
   const added = improve(out, url.origin, v.policy);
   configure(out, stack, url.origin);

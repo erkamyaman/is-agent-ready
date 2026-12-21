@@ -13,6 +13,7 @@ import {
   cpSync,
   symlinkSync,
   existsSync,
+  mkdirSync,
 } from "node:fs";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -92,6 +93,24 @@ test("preserve existing policies, refuse symlinks", (t) => {
   assert.deepEqual(improve(dir, "https://example.org"), []);
   symlinkSync(path, join(dir, "public", "secret"));
   assert.throws(() => stage(join(dir, "public"), temp(t)), /symlink/);
+});
+
+test("a rejected build leaves no output and keeps existing directories", async (t) => {
+  const dir = temp(t);
+  const root = join(dir, "public"),
+    out = join(dir, "preview");
+  cpSync("example/public", root, { recursive: true });
+  writeFileSync(join(root, ".env"), "");
+  const args = ["src/cli.js", "https://example.org", "--root", root, "--out", out, "--stack", "nginx"];
+  for (let run = 0; run < 2; run++) {
+    await assert.rejects(exec(process.execPath, args), /Expected public assets only/);
+    assert.equal(existsSync(out), false);
+  }
+  assert.equal(existsSync(join(root, ".env")), true);
+  mkdirSync(out);
+  writeFileSync(join(out, "mine.txt"), "keep");
+  await assert.rejects(exec(process.execPath, args), /already exists/);
+  assert.equal(readFileSync(join(out, "mine.txt"), "utf8"), "keep");
 });
 
 for (const mode of ["redirect", "fallback", "loop", "offsite"]) {
