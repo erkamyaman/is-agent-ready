@@ -1,4 +1,4 @@
-use crate::{Audit, open, report, resolve};
+use crate::{Audit, open, page_of, report, resolve};
 use anyhow::{Context, Result, bail, ensure};
 use reqwest::Url;
 use serde_json::{Value, json};
@@ -40,7 +40,7 @@ fn plan(args: impl IntoIterator<Item = String>) -> Result<Plan> {
         json: false,
     };
     let mut authorized = None;
-    let own = p.target.path().to_owned();
+    let own = page_of(&p.target);
     if own != "/" {
         p.paths.push(own);
     }
@@ -663,6 +663,20 @@ mod tests {
         assert_eq!(p.categories, ["aeo", "geo", "seo"]);
         assert!(!p.pages && !p.auth && !p.active && !p.a2a);
         assert_eq!(p.paths, ["/", "/tr"]);
+    }
+    #[test]
+    fn the_query_of_the_address_is_kept() {
+        let paths = |line| ask(line).unwrap().paths;
+        assert_eq!(
+            paths("https://example.com/q?lang=tr#top"),
+            ["/", "/q?lang=tr"]
+        );
+        assert_eq!(paths("https://example.com?lang=tr"), ["/", "/?lang=tr"]);
+        assert_eq!(
+            paths("https://example.com/q?lang=tr /q /q?lang=tr"),
+            ["/", "/q?lang=tr", "/q"]
+        );
+        assert_eq!(paths("https://example.com/#top"), ["/"]);
     }
     #[test]
     fn one_part_at_a_time() {

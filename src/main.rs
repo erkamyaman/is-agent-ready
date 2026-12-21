@@ -138,6 +138,13 @@ fn resolve(base: &Url, path: &str) -> Result<Url> {
     );
     Ok(u)
 }
+/// The page an address names: its path and query, without the fragment.
+fn page_of(url: &Url) -> String {
+    match url.query() {
+        Some(query) => format!("{}?{query}", url.path()),
+        None => url.path().to_owned(),
+    }
+}
 fn pause(headers: &HeaderMap) -> Option<Duration> {
     let seconds = headers
         .get("retry-after")?
@@ -531,7 +538,7 @@ fn asked(args: impl IntoIterator<Item = String>) -> Result<Asked> {
         dns: false,
         research: false,
     };
-    for arg in std::iter::once(a.target.path().to_owned()).chain(args) {
+    for arg in std::iter::once(page_of(&a.target)).chain(args) {
         match arg.as_str() {
             "--mcp" => a.mcp = true,
             "--dns" => a.dns = true,
@@ -741,6 +748,8 @@ mod tests {
         let a = ask("https://example.com/docs /docs /blog --research").unwrap();
         assert_eq!(a.paths, ["/", "/docs", "/blog"]);
         assert!(a.mcp && a.research && !a.dns);
+        let a = ask("https://example.com/q?lang=tr#top /q /q?lang=tr").unwrap();
+        assert_eq!(a.paths, ["/", "/q?lang=tr", "/q"]);
         assert!(ask("https://example.com --msp").is_err());
         assert!(ask("example.com").is_err());
         assert!(ask("").is_err());

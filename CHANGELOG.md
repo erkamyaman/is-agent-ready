@@ -29,6 +29,8 @@
 - Validate sitemap XML, including indexes, and report the results of same-origin fallback attempts.
 - Show Cloudflare and Nginx response hints. Add a source-only static preview companion that generates stack-specific changes and repeats the agent audit locally.
 
+- Keep the query of the address you pass, so `audit 'https://example.com/q?lang=tr'` reads that page and not `/q`.
+
 - Add independent Rust audit categories for SEO, AEO and GEO with per-page JSON evidence and advisory findings.
 
 - Inspect JSON-LD offers, hosted Polar links and UCP/ACP discovery with `audit --commerce`.
