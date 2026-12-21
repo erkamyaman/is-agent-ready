@@ -385,6 +385,30 @@ fn rows(out: &Value) -> Vec<(Mark, String)> {
                 format!("Content use policy in the Content-Signal header of {path}: {policy}"),
             );
         }
+        // `policy` is what the levels read. Show the other headers without counting them.
+        for page in out["pages"].as_array().into_iter().flatten() {
+            let path = page["path"].as_str().unwrap_or_default();
+            for p in page["policies"].as_array().into_iter().flatten() {
+                let rule = p["rule"].as_str().unwrap_or_default();
+                if rule == "Content-Signal" && page["policy"] == p["value"] {
+                    continue;
+                }
+                let from = p["responses"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                    .collect::<Vec<_>>()
+                    .join(" and ");
+                add(
+                    Mark::Fine,
+                    format!(
+                        "{rule} header of {path} ({from} response): {}",
+                        p["value"].as_str().unwrap_or_default()
+                    ),
+                );
+            }
+        }
         let rules = out["discovery"]["/robots.txt"]["policies"]
             .as_array()
             .map(Vec::as_slice)
@@ -784,6 +808,30 @@ mod tests {
             words(&out)
                 .contains("Content use policy in the Content-Signal header of /: ai-train=no")
         );
+    }
+
+    #[test]
+    fn content_usage_header_is_shown_and_leaves_the_level_alone() {
+        let usage =
+            json!({"rule":"Content-Usage","value":"train-ai=n","responses":["HTML","Markdown"]});
+        let mut out = json!({"pages":[{"path":"/","policies":[usage]}],"discovery":{}});
+        let row = "ok       Content-Usage header of / (HTML and Markdown response): train-ai=n";
+        assert!(words(&out).contains(row));
+        assert!(words(&out).contains("missing  Content use policy"));
+        for report in [level(&out), content_level(&out)] {
+            let needs = report["needs"].as_array().unwrap();
+            let policy = needs.iter().find(|n| n["name"] == "Content use policy");
+            assert_eq!(policy.unwrap()["ok"], false);
+        }
+        out["pages"][0]["policy"] = json!("ai-train=no");
+        out["pages"][0]["policies"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"rule":"Content-Signal","value":"ai-train=no","responses":["Markdown"]}));
+        let text = words(&out);
+        assert!(text.contains(row));
+        assert_eq!(text.matches("ai-train=no").count(), 1);
+        assert!(!text.contains("missing  Content use policy"));
     }
 
     #[test]

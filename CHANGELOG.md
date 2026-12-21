@@ -26,6 +26,8 @@
 
 - Read `Content-Signal` and `Content-Usage` rules in robots.txt. Level 5 accepts them as a content use policy, and `audit` says whether the policy came from a header or robots.txt.
 
+- Report `Content-Usage` response headers next to `Content-Signal`, and say whether the HTML or the Markdown response sent them. The Level 5 criteria do not change.
+
 - Validate sitemap XML, including indexes, and report the results of same-origin fallback attempts.
 - Show Cloudflare and Nginx response hints. Add a source-only static preview companion that generates stack-specific changes and repeats the agent audit locally.
 

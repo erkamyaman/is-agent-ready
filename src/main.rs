@@ -123,6 +123,35 @@ impl Reply {
         self.json_type() || self.text().trim_start().starts_with(['{', '['])
     }
 }
+/// The content use headers of a page, with the responses that sent each value.
+fn header_policies(replies: &[(&str, &Reply)]) -> Vec<Value> {
+    let mut found: Vec<Value> = Vec::new();
+    for rule in ["Content-Signal", "Content-Usage"] {
+        for (name, reply) in replies {
+            // Repeated header lines are one comma-separated list.
+            let value = reply
+                .headers
+                .get_all(rule)
+                .iter()
+                .filter_map(|v| v.to_str().ok())
+                .map(str::trim)
+                .filter(|v| !v.is_empty())
+                .collect::<Vec<_>>()
+                .join(", ");
+            if value.is_empty() {
+                continue;
+            }
+            match found
+                .iter_mut()
+                .find(|p| p["rule"] == rule && p["value"] == value)
+            {
+                Some(same) => same["responses"].as_array_mut().unwrap().push(json!(name)),
+                None => found.push(json!({"rule":rule,"value":value,"responses":[name]})),
+            }
+        }
+    }
+    found
+}
 /// The tool's own machine, where a site is developed under its public name.
 fn is_local(base: &Url) -> bool {
     matches!(base.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"))
@@ -268,6 +297,10 @@ impl Audit {
         info["infrastructure"] = json!(detected);
         if !m.header("content-signal").trim().is_empty() {
             info["policy"] = json!(m.header("content-signal"))
+        }
+        let policies = header_policies(&[("HTML", &h), ("Markdown", &m)]);
+        if !policies.is_empty() {
+            info["policies"] = json!(policies);
         }
         for link in m.headers.get_all("link") {
             if let Some(c) = pat.captures(link.to_str().unwrap_or_default()) {
@@ -644,6 +677,33 @@ mod tests {
         }
         let doc = reply(200, "text/plain", "{\"a\":1}").document().unwrap();
         assert_eq!(doc, Some(json!({"a": 1})));
+    }
+    #[test]
+    fn policy_headers_name_their_response() {
+        let with = |headers: &[(&'static str, &str)]| {
+            let mut r = reply(200, "", "");
+            for (name, value) in headers {
+                r.headers.append(*name, value.parse().unwrap());
+            }
+            r
+        };
+        let html = with(&[("content-usage", "train-ai=n"), ("content-signal", " ")]);
+        let markdown = with(&[
+            ("content-usage", "train-ai=n"),
+            ("content-signal", "search=yes"),
+            ("content-signal", "ai-train=no"),
+        ]);
+        let found = |h, m| json!(header_policies(&[("HTML", h), ("Markdown", m)]));
+        assert_eq!(
+            found(&html, &markdown),
+            json!([
+                {"rule":"Content-Signal","value":"search=yes, ai-train=no","responses":["Markdown"]},
+                {"rule":"Content-Usage","value":"train-ai=n","responses":["HTML","Markdown"]},
+            ])
+        );
+        let other = with(&[("content-usage", "train-ai=y")]);
+        assert_eq!(found(&html, &other).as_array().unwrap().len(), 2);
+        assert_eq!(found(&with(&[]), &with(&[])), json!([]));
     }
     #[test]
     fn scope() {
