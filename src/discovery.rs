@@ -78,6 +78,9 @@ impl Audit {
         let mut info = json!({"status":r.status,"type":r.mime()});
         if !f.hops.is_empty() || requested != path {
             info["resolvedPath"] = json!(f.url.path());
+            if f.url.query().is_some() {
+                info["resolvedHasQuery"] = json!(true);
+            }
             info["redirects"] = json!(f.hops.len());
             info["redirectChain"] = json!(f.hops.iter().map(Url::path).collect::<Vec<_>>());
         }
@@ -150,8 +153,9 @@ impl Audit {
                 .filter_map(Value::as_str)
             {
                 let mut alt = report(self.discover("/sitemap.xml", url));
-                declared.push(json!({"url":url,"result":alt}));
-                if served_map(&alt) {
+                let used = served_map(&alt);
+                declared.push(json!({"url":url,"used":used,"result":alt}));
+                if used {
                     alt["source"] = json!("robots.txt");
                     alt["originalStatus"] = items["/sitemap.xml"]["status"].clone();
                     alt["original"] = items["/sitemap.xml"].take();
@@ -425,6 +429,45 @@ mod tests {
             info["sitemaps"],
             json!(["https://example.org/sitemap.xml?format=xml"])
         );
+    }
+    #[test]
+    fn the_declared_sitemap_that_was_used_is_marked() {
+        use std::io::{BufRead, BufReader, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let mut stream = stream.unwrap();
+                let mut lines = BufReader::new(stream.try_clone().unwrap()).lines();
+                let request = lines.next().unwrap().unwrap();
+                while lines.next().is_some_and(|l| !l.unwrap().is_empty()) {}
+                let (status, body) = match request.split(' ').nth(1).unwrap() {
+                    "/robots.txt" => (
+                        200,
+                        "Sitemap: /sitemap.xml?format=old\nSitemap: /sitemap.xml?key=s3cret",
+                    ),
+                    "/sitemap.xml?key=s3cret" => (
+                        200,
+                        "<urlset><url><loc>https://a.test/</loc></url></urlset>",
+                    ),
+                    _ => (404, ""),
+                };
+                write!(
+                    stream,
+                    "HTTP/1.1 {status} X\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                )
+                .unwrap();
+            }
+        });
+        let found = open(&Url::parse(&base).unwrap()).unwrap().discovery();
+        let map = &found["/sitemap.xml"];
+        assert_eq!(map["resolvedPath"], "/sitemap.xml");
+        assert_eq!(map["resolvedHasQuery"], true);
+        let declared = map["declared"].as_array().unwrap();
+        let used: Vec<_> = declared.iter().map(|d| &d["used"]).collect();
+        assert_eq!(used, [false, true]);
+        assert_eq!(declared[1]["url"], format!("{base}/sitemap.xml?key=s3cret"));
     }
     #[test]
     fn robots_directives_are_bounded_and_same_origin() {

@@ -24,6 +24,8 @@
 
 - Accept a sitemap that robots.txt declares with `Sitemap:` when `/sitemap.xml` is not there.
 
+- Say when the sitemap that robots.txt declares was read with a query string, without printing the query. In JSON, `declared` marks the entry that was `used`.
+
 - Read `Content-Signal` and `Content-Usage` rules in robots.txt. Level 5 accepts them as a content use policy, and `audit` says whether the policy came from a header or robots.txt.
 
 - Validate sitemap XML, including indexes, and report the results of same-origin fallback attempts.

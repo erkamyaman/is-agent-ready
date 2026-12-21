@@ -354,7 +354,13 @@ fn rows(out: &Value) -> Vec<(Mark, String)> {
         } else if d["status"] == 200 && d["warning"].is_null() {
             let label = match d["resolvedPath"].as_str() {
                 Some(dest) if d["source"] == "robots.txt" => {
-                    format!("Sitemap {dest}, declared in robots.txt")
+                    // The query can hold a token, so only say that there is one.
+                    let query = if d["resolvedHasQuery"] == true {
+                        " with a query string"
+                    } else {
+                        ""
+                    };
+                    format!("Sitemap {dest}{query}, declared in robots.txt")
                 }
                 Some(dest) => format!("{path} via {dest}"),
                 None => path.clone(),
@@ -765,6 +771,12 @@ mod tests {
             );
         }
         assert!(words(&out).contains("Sitemap /map.xml, declared in robots.txt"));
+        out["discovery"]["/sitemap.xml"] = json!({"status":200,"resolvedPath":"/sitemap.xml",
+            "resolvedHasQuery":true,"source":"robots.txt",
+            "declared":[{"url":"https://example.org/sitemap.xml?key=s3cret","used":true}]});
+        let text = words(&out);
+        assert!(text.contains("Sitemap /sitemap.xml with a query string, declared in robots.txt"));
+        assert!(!text.contains("s3cret"));
         out["discovery"]["/sitemap.xml"] = json!({"status":301,"notFollowed":"Too many redirects"});
         assert!(words(&out).contains("redirect not followed (Too many redirects)"));
     }
