@@ -139,10 +139,13 @@ fn resolve(base: &Url, path: &str) -> Result<Url> {
     Ok(u)
 }
 /// The page an address names: its path and query, without the fragment.
+/// A path that starts with `//` gets a `/.` in front, or it would name another host.
 fn page_of(url: &Url) -> String {
+    let path = url.path();
+    let dot = if path.starts_with("//") { "/." } else { "" };
     match url.query() {
-        Some(query) => format!("{}?{query}", url.path()),
-        None => url.path().to_owned(),
+        Some(query) => format!("{dot}{path}?{query}"),
+        None => format!("{dot}{path}"),
     }
 }
 fn pause(headers: &HeaderMap) -> Option<Duration> {
@@ -664,7 +667,11 @@ mod tests {
         ] {
             assert!(resolve(&base, p).is_err())
         }
-        assert!(resolve(&base, "/talks/").is_ok())
+        assert!(resolve(&base, "/talks/").is_ok());
+        for address in ["https://example.com//a?x=1", "https://example.com/a?x=1"] {
+            let address = Url::parse(address).unwrap();
+            assert_eq!(resolve(&address, &page_of(&address)).unwrap(), address);
+        }
     }
     #[test]
     fn research_rejects_unlisted_origins_before_fetching() {
