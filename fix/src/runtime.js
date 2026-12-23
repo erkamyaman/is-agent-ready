@@ -13,11 +13,11 @@ const exec = promisify(execFile);
 const binary =
   process.env.IS_AGENT_READY ||
   fileURLToPath(new URL("../../target/debug/is-agent-ready", import.meta.url));
-export async function audit(url, origin) {
+export async function audit(url, origin, paths = []) {
   // Level 5 gaps are expected on a static site. Preserve the full report.
   const result = await exec(
     binary,
-    ["audit", url, "--level", "5", "--profile", "content", "--commerce", "--json"],
+    ["audit", url, ...paths, "--level", "5", "--profile", "content", "--commerce", "--json"],
     {
       timeout: 60000,
       maxBuffer: 8000000,

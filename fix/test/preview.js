@@ -297,3 +297,71 @@ test("verify redirected skills and retain malformed OAuth errors", async (t) => 
   assert.match((await audit(base)).auth.error, /expected a JSON object/);
   assert.equal(report.hasErrors, true);
 });
+
+test("--path checks selected pages before and after, and no --path keeps the homepage only", async (t) => {
+  const dir = temp(t);
+  cpSync("example/public", join(dir, "public"), { recursive: true });
+  const base = ["src/cli.js", "https://example.org", "--root", join(dir, "public"), "--stack", "nginx", "--json"];
+  const plain = JSON.parse((await exec(process.execPath, [...base, "--out", join(dir, "plain")])).stdout);
+  assert.equal("selectedPages" in plain, false);
+  assert.deepEqual(
+    plain.after.pages.map((p) => p.path),
+    ["/"],
+  );
+
+  const { stdout } = await exec(process.execPath, [
+    ...base,
+    "--out",
+    join(dir, "paths"),
+    "--path",
+    "/guide.html",
+    "--path",
+    "/missing/",
+    "--path",
+    "/guide.html",
+    "--path",
+    "/",
+  ]);
+  const result = JSON.parse(stdout);
+  assert.deepEqual(
+    result.after.pages.map((p) => p.path),
+    ["/", "/guide.html", "/missing/"],
+  );
+  assert.deepEqual(
+    result.selectedPages.map((p) => p.path),
+    ["/guide.html", "/missing/"],
+  );
+  const guide = result.selectedPages[0];
+  assert.equal(guide.before.htmlStatus, 200);
+  assert.equal(guide.after.htmlStatus, 200);
+  for (const side of [guide.before, guide.after])
+    for (const key of ["markdown", "varies", "htmlVaries", "alternateMatches"])
+      assert.equal(typeof side[key], "boolean", key);
+  assert.equal(result.selectedPages[1].after.htmlStatus, 404);
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, "paths", "report.json"), "utf8")).selectedPages, result.selectedPages);
+  assert.equal(result.after.pages[0].alternateMatches, true);
+});
+
+test("--path rejects values that are not paths on the same site", async (t) => {
+  const dir = temp(t);
+  for (const bad of ["about/", "//example.net/", "/a b", "/x#y"]) {
+    const out = join(dir, "bad");
+    await assert.rejects(
+      exec(process.execPath, [
+        "src/cli.js",
+        "https://example.org",
+        "--root",
+        "example/public",
+        "--out",
+        out,
+        "--stack",
+        "nginx",
+        "--path",
+        bad,
+      ]),
+      /starting with one \//,
+      bad,
+    );
+    assert.equal(existsSync(out), false);
+  }
+});

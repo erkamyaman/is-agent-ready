@@ -38,6 +38,10 @@ node fix https://example.org --root ../site/dist --out ../site-preview
   absolute executable paths if needed.
 - Each preview runs the read-only Rust audit with the Level 5 content profile and commerce checks.
   Review report.json for full evidence, including outstanding service checks.
+  Add `--path /about/ --path /docs/` to also check selected pages. Each one is listed
+  before and after the changes under `selectedPages` in report.json, with its HTML
+  status, Markdown response, `Vary` headers and alternate link. Without `--path`,
+  only the homepage is checked.
   Use `--json` to also print it. A failed local run, a regression in the summary,
   or a blocking audit error or broken Markdown or HTML delivery produces a nonzero exit.
   An optional missing feature alone does not fail the command.

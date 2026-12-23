@@ -3,12 +3,13 @@ import { parseArgs } from "node:util";
 import { resolve, dirname, join, relative, isAbsolute } from "node:path";
 import { existsSync, mkdirSync, writeFileSync, realpathSync, rmSync } from "node:fs";
 import { stage, improve, configure } from "./build.js";
-import { preview } from "./runtime.js";
+import { audit, preview } from "./runtime.js";
 
 const usage = `node fix https://example.com --root public --out ./ready
   --stack cloudflare|nginx|apache    Override detection from project config or response headers
   --policy no-training        New robots.txt only. Deny GPTBot and ClaudeBot, allow search and AI input.
-  --json                      Print detailed before and after results`;
+  --json                      Print detailed before and after results
+  --path PATH                 Also check this page, repeatable, for example --path /about/ --path /guide.html`;
 
 async function detect(url, root) {
   const dirs = [root, dirname(root), process.cwd()];
@@ -50,6 +51,18 @@ function facts(report) {
   };
 }
 
+function pageFacts(report, path) {
+  const page = (report.pages || []).find((p) => p.path === path);
+  if (!page) return null;
+  return {
+    htmlStatus: page.status?.[0] ?? null,
+    markdown: page.markdown === true,
+    varies: page.varies === true,
+    htmlVaries: page.htmlVaries === true,
+    alternateMatches: page.alternateMatches === true,
+  };
+}
+
 async function main() {
   const { values: v, positionals } = parseArgs({
     allowPositionals: true,
@@ -59,6 +72,7 @@ async function main() {
       stack: { type: "string" },
       policy: { type: "string" },
       json: { type: "boolean" },
+      path: { type: "string", multiple: true },
       help: { type: "boolean", short: "h" },
     },
   });
@@ -72,6 +86,12 @@ async function main() {
   )
     throw Error("Use a bare HTTP(S) origin");
   if (v.policy && v.policy !== "no-training") throw Error("Unknown policy");
+  const paths = [];
+  for (const path of v.path || []) {
+    if (!path.startsWith("/") || path.startsWith("//") || /\s/.test(path) || path.includes("#"))
+      throw Error("Use a path on the same site starting with one /, such as --path /about/");
+    if (path !== "/" && !paths.includes(path)) paths.push(path);
+  }
   const root = realpathSync(v.root);
   const out = resolve(v.out);
   if (existsSync(out)) throw Error("Output already exists. Choose a fresh directory.");
@@ -88,10 +108,11 @@ async function main() {
     rmSync(out, { recursive: true, force: true });
     throw e;
   }
-  const before = await preview(out, stack, false, url.origin);
+  const inspect = paths.length ? (local, origin) => audit(local, origin, paths) : undefined;
+  const before = await preview(out, stack, false, url.origin, inspect);
   const added = improve(out, url.origin, v.policy);
   configure(out, stack, url.origin);
-  const after = await preview(out, stack, true, url.origin);
+  const after = await preview(out, stack, true, url.origin, inspect);
   const initial = facts(before),
     final = facts(after);
   const changes = Object.keys(initial).map((name) => ({
@@ -108,6 +129,13 @@ async function main() {
     before,
     after,
   };
+  if (paths.length) {
+    result.selectedPages = paths.map((path) => ({
+      path,
+      before: pageFacts(before, path),
+      after: pageFacts(after, path),
+    }));
+  }
   const output = JSON.stringify(result, null, 2);
   writeFileSync(join(out, "report.json"), output + "\n");
   if (v.json) console.log(output);
@@ -126,6 +154,15 @@ async function main() {
               .map((n) => n.name)
               .join(", "),
     );
+    for (const page of result.selectedPages || []) {
+      const show = (f) =>
+        f === null
+          ? "not reported"
+          : "HTML " + f.htmlStatus + ", Markdown " + (f.markdown ? "yes" : "no") +
+            ", Vary " + (f.varies && f.htmlVaries ? "yes" : "no") +
+            ", alternate " + (f.alternateMatches ? "matches" : "missing");
+      console.log("Page " + page.path + ": " + show(page.before) + " → " + show(page.after));
+    }
     console.log("Review " + join(out, "report.json") + ". No deployment performed.");
   }
   if (
