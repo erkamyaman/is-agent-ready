@@ -25,3 +25,22 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
+
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --locked
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: fix/package-lock.json
+      - name: Install Nginx and Apache
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends nginx apache2
+      - run: npm ci --prefix fix
+      - name: Run the static preview tests (test names start with the server)
+        run: npm test --prefix fix
