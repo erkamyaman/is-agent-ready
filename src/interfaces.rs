@@ -103,6 +103,38 @@ fn metadata(origin: &str, r: &Value, s: &Value) -> Value {
     json!({"sameOriginIssuerLinked":linked,"commonScope":scopes,"codeGrant":code,"s256":has(s,"code_challenge_methods_supported","S256")})
 }
 
+fn api_details(spec: &Value) -> Value {
+    let mut operations = 0;
+    let mut success = 0;
+    let mut errors = 0;
+    for path in spec["paths"]
+        .as_object()
+        .into_iter()
+        .flat_map(|m| m.values())
+    {
+        let Some(responses) = path["get"]["responses"].as_object() else {
+            continue;
+        };
+        operations += 1;
+        let typed = |prefixes: &[char]| {
+            responses.iter().any(|(status, response)| {
+                let model = response["$ref"]
+                    .as_str()
+                    .and_then(|r| r.strip_prefix("#/"))
+                    .and_then(|p| spec.pointer(&format!("/{p}")))
+                    .unwrap_or(response);
+                status.starts_with(prefixes)
+                    && model["content"]
+                        .as_object()
+                        .is_some_and(|m| m.values().any(|v| v["schema"].is_object()))
+            })
+        };
+        success += usize::from(typed(&['2']));
+        errors += usize::from(typed(&['4', '5']));
+    }
+    json!({"version":spec["openapi"],"documentedGetPaths":operations,"getWithSuccessSchema":success,"getWithErrorSchema":errors})
+}
+
 impl Audit {
     fn trust(&self, path: &str) -> Result<Value> {
         let mut path = path.to_owned();
@@ -151,10 +183,17 @@ impl Audit {
     }
     pub(crate) fn interfaces(&self) -> Value {
         let get = |path: &str| -> Result<Value> {
-            Ok(self
-                .read(path, "application/json", None)?
-                .document()?
-                .unwrap_or_default())
+            let reply = self.read(path, "application/json", None)?;
+            if matches!(reply.status, 404 | 410) {
+                return Ok(Value::Null);
+            }
+            ensure!(reply.status == 200, "{path} returned HTTP {}", reply.status);
+            let doc = reply.document()?;
+            ensure!(
+                doc.as_ref().is_some_and(Value::is_object),
+                "{path} did not return a JSON object"
+            );
+            Ok(doc.unwrap_or_default())
         };
         let home = self.read("/", "text/html", None).and_then(|r| {
             ensure!(
@@ -164,15 +203,7 @@ impl Audit {
             );
             Ok(structure(&r.text()))
         });
-        let api = get("/openapi.json").map(|v| {
-            let count = v["paths"]
-                .as_object()
-                .into_iter()
-                .flat_map(|m| m.values())
-                .filter(|p| p["get"]["responses"].is_object())
-                .count();
-            json!({"version":v["openapi"],"documentedGetPaths":count})
-        });
+        let api = get("/openapi.json").map(|v| api_details(&v));
         let oauth = get("/.well-known/oauth-protected-resource").and_then(|r| {
             Ok(metadata(
                 &self.base.origin().ascii_serialization(),
@@ -200,6 +231,15 @@ mod tests {
             json!([])
         );
     }
+    #[test]
+    fn counts_typed_responses_once_per_operation() {
+        let spec = json!({"openapi":"3.1.0","paths":{"/a":{"get":{"responses":{"200":{"content":{"text/plain":{"schema":{"type":"string"}}}},"400":{"description":"Bad request"}}}},"/b":{"get":{"responses":{"503":{"$ref":"#/components/responses/busy"}}}}},"components":{"responses":{"busy":{"content":{"text/plain":{"schema":{"type":"string"}}}}}}});
+        let result = api_details(&spec);
+        assert_eq!(result["documentedGetPaths"], 2);
+        assert_eq!(result["getWithSuccessSchema"], 1);
+        assert_eq!(result["getWithErrorSchema"], 1);
+    }
+
     #[test]
     fn no_inferred_pkce() {
         let v = metadata(
