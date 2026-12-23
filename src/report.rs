@@ -12,6 +12,7 @@ struct Plan {
     auth: bool,
     poppy: bool,
     commerce: bool,
+    interfaces: bool,
     dns: bool,
     level: bool,
     content: bool,
@@ -33,6 +34,7 @@ fn plan(args: impl IntoIterator<Item = String>) -> Result<Plan> {
         auth: false,
         poppy: false,
         commerce: false,
+        interfaces: false,
         dns: false,
         level: false,
         content: false,
@@ -53,6 +55,7 @@ fn plan(args: impl IntoIterator<Item = String>) -> Result<Plan> {
             "--commerce" => p.commerce = true,
             "--poppy" => p.poppy = true,
             "--auth" => p.auth = true,
+            "--interfaces" => p.interfaces = true,
             "--dns" => p.dns = true,
             "--json" => p.json = true,
             "--active" => p.active = true,
@@ -89,7 +92,10 @@ fn plan(args: impl IntoIterator<Item = String>) -> Result<Plan> {
         p.a2a = true;
         p.auth = true;
     }
-    if p.level || p.categories.is_empty() && !(p.a2a || p.auth || p.poppy || p.commerce || p.dns) {
+    if p.level
+        || p.categories.is_empty()
+            && !(p.a2a || p.auth || p.poppy || p.commerce || p.dns || p.interfaces)
+    {
         p.poppy = true;
         (p.pages, p.a2a, p.auth) = (true, true, true);
     }
@@ -146,6 +152,9 @@ fn audit(a: &Audit, p: &Plan) -> Value {
     }
     if p.poppy {
         out["poppy"] = report(a.poppy());
+    }
+    if p.interfaces {
+        out["interfaces"] = a.interfaces();
     }
     if p.dns {
         out["dnsAid"] = report(a.dns());
@@ -266,6 +275,11 @@ enum Mark {
 fn rows(out: &Value) -> Vec<(Mark, String)> {
     let mut all = Vec::new();
     let mut add = |mark, text: String| all.push((mark, text));
+    if let Some(items) = out["interfaces"].as_object() {
+        for (name, v) in items {
+            add(Mark::Review, format!("Interfaces {name} {v}"));
+        }
+    }
     for name in ["seo", "aeo", "geo"] {
         for item in out[name].as_array().into_iter().flatten() {
             let label = format!(

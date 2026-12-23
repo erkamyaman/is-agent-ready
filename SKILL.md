@@ -7,6 +7,10 @@ description: Audit, implement and verify agent-friendly websites. Use for techni
 
 Identify the target site, its publishing process and the questions real visitors ask. Distinguish an audit from authorization to edit, publish or change DNS. Keep site-specific audit results and credentials out of public skill files. A site's public reading skill should only describe its own public interface.
 
+## Interface review
+
+Run `cargo run --locked -- audit https://example.com --interfaces --json` from the source checkout. Review each output even when the command succeeds. Confirm accessible names and announcements in a browser. Review the content of each trust page and exercise documented public GETs. Check for an actual consent and redemption flow before claiming PKCE support. Never enable unsupported capabilities for a score. Track [IsAgentReady](https://isagentready.com/) reports separately from [Cloudflare](https://isitagentready.com/), including scan date and methodology.
+
 ## Search and answer visibility
 
 Use the is-agent-ready source checkout. Run `cargo run --locked -- audit https://example.com /pricing --seo --aeo --geo --json` with public paths appropriate to the site. Use individual flags for a narrower check. Compare the same final URLs at each refresh. Confirm redirects and distinguish unknown results from absent features.

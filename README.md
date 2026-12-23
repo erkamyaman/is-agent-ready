@@ -46,6 +46,12 @@ npx @erkamyaman/is-agent-ready audit https://example.com --level 5
 
 [Install](#install) · [Try it](#try-it) · [What it checks](#what-it-checks) · [Results](#results) · [Use it as a skill](#use-it-as-a-skill) · [Privacy](#security-and-privacy) · [Contributing](CONTRIBUTING.md)
 
+### Check the public interfaces
+
+From this checkout run `cargo run --locked -- audit https://example.com --interfaces --json`. This optional review looks at homepage form labels, repeated landmarks and live regions, the main text on about, contact and privacy pages, OpenAPI GET operations, same-origin OAuth metadata and MCP discovery at `/mcp`. Legacy MCP servers can fall back to initialization and tool listing. The review makes no tool calls or account registrations.
+
+Read each finding, including errors. These observations leave the exit code and Level 5 criteria unchanged. Inspect dynamic UI and external issuers separately. Metadata alone cannot prove that a token exchange works.
+
 ## Compare AI citations before and after a change
 
 Does an answer mention your project but link to GitHub instead of your site? The source CLI tracks brand mentions and direct citations separately for branded and unbranded prompts. These measurements do not change the readiness score.

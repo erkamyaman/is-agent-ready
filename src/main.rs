@@ -5,6 +5,7 @@ mod citations;
 mod commerce;
 mod discovery;
 mod dns;
+mod interfaces;
 mod poppy;
 mod report;
 mod search;
@@ -634,6 +635,7 @@ It ends with exit code 1 when something is wrong, or when --level 5 finds a gap.
 With no category selected it reads pages, the agent card, Poppy and sign-up metadata.
 
 Audit options:
+  --interfaces  Inspect homepage semantics, trust pages, OpenAPI, PKCE and MCP discovery
   --seo       Check titles, canonical URLs, indexing directives and sitemap entries
   --aeo       Check answer passages, JSON-LD and answer crawler rules
   --geo       Inspect attribution, freshness and external link signals
