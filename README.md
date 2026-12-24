@@ -289,7 +289,7 @@ Found a problem? See [SECURITY.md](SECURITY.md).
 Licensed under [MIT](LICENSE-MIT). © [Erkam Yaman](https://github.com/erkamyaman).
 
 <p align="center">
-  Made in Türkiye 🇹🇷 by <a href="https://github.com/erkamyaman">erKam Yaman</a>, also the maker of <a href="https://github.com/erkamyaman/rust-anything">Rust Anything</a>
+  Made in Türkiye 🇹🇷 by <a href="https://github.com/erkamyaman">erKam Yaman</a>, also the maker of <a href="https://github.com/erkamyaman/rust-anything">Rust Anything</a> and <a href="https://github.com/erkamyaman/blood-native">Blood Native</a>
 </p>
 
 ## Sponsors
