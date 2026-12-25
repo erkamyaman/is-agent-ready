@@ -225,8 +225,11 @@ impl Counts {
     }
     fn summary(&self) -> Value {
         let mut v = json!(self);
-        v["citationRate"] =
-            json!((self.available > 0).then(|| self.cited as f64 / self.available as f64));
+        v["citationRate"] = if self.available == 0 {
+            Value::Null
+        } else {
+            json!(self.cited as f64 / self.available as f64)
+        };
         v
     }
 }
@@ -299,9 +302,11 @@ fn report(after: &Snapshot, before: Option<&Snapshot>) -> Result<Value> {
     for ((kind, engine), (all, base, matched)) in groups {
         let mut v = json!({"kind":kind,"scope":engine,"current":all.summary()});
         if before.is_some() {
-            let delta = (base.available > 0).then(|| {
-                100.0 * (matched.cited as f64 - base.cited as f64) / base.available as f64
-            });
+            let delta = if base.available == 0 {
+                None
+            } else {
+                Some(100.0 * (matched.cited as f64 - base.cited as f64) / base.available as f64)
+            };
             v["paired"] = json!({
                 "before":base.summary(), "after":matched.summary(),
                 "citationChangePercentagePoints":delta
