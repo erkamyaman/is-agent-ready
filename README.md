@@ -8,6 +8,8 @@
 <a href="#license"><img src="https://img.shields.io/badge/license-MIT-111111?style=flat&colorA=111111&colorB=111111" alt="MIT license"></a>
 </p>
 
+[Salih Güler](https://salih.dev/) inspired this project with his [DevFest Istanbul talk](https://devfest.istanbul/speakers/salih-guler). He showed how an agent could [search his site with WebMCP](https://salih.dev/blog/making-my-personal-website-callable-for-ai-agents-with-webmcp-38aj/) and find his next talk through MCP. That got me looking beyond `llms.txt` to see what agents can discover and use on any site.
+
 ## Results
 
 Both of our sites went from **25** to **100** out of 100 and from Level 1 to **Level 5** on Cloudflare's scanner in December 2026. [Compare every round in Excel](docs/scan-comparison.xlsx).
