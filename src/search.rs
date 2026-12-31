@@ -73,13 +73,24 @@ fn sitemap(xml: &str) -> Option<BTreeSet<String>> {
     }
     Some(
         root.children()
-            .filter(|n| n.has_tag_name("url"))
+            .filter(|n| n.tag_name().name() == "url")
             .flat_map(|n| n.children())
-            .filter(|n| n.has_tag_name("loc"))
+            .filter(|n| n.tag_name().name() == "loc")
             .filter_map(|n| n.text())
             .map(|s| s.trim().to_owned())
+            .filter(|s| !s.is_empty())
             .collect(),
     )
+}
+fn sitemap_directive(rules: &str) -> Option<&str> {
+    rules
+        .trim_start_matches('\u{feff}')
+        .lines()
+        .filter_map(|l| l.split('#').next()?.split_once(':'))
+        .find_map(|(k, v)| {
+            let v = v.trim();
+            (k.trim().eq_ignore_ascii_case("sitemap") && !v.is_empty()).then_some(v)
+        })
 }
 fn analyze(
     url: &Url,
@@ -300,12 +311,7 @@ impl Audit {
         if categories.contains(&"seo") {
             let path = rules
                 .as_deref()
-                .and_then(|s| {
-                    s.lines()
-                        .filter_map(|l| l.split_once(':'))
-                        .find(|(k, _)| k.trim().eq_ignore_ascii_case("sitemap"))
-                        .map(|(_, v)| v.trim())
-                })
+                .and_then(sitemap_directive)
                 .unwrap_or("/sitemap.xml");
             if let Ok((_, r, _)) = self.follow_get(path, "application/xml")
                 && r.status == 200
@@ -398,5 +404,29 @@ mod tests {
         assert!(sitemap("<sitemapindex/>").is_none());
         let map = sitemap("<urlset><url><loc>https://example.org/tr</loc></url></urlset>").unwrap();
         assert!(map.contains(url().as_str()));
+    }
+    #[test]
+    fn sitemap_parses_standard_namespaced_xml() {
+        let xml = r#"<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc> https://example.org/tr </loc></url>
+  <url><loc>   </loc></url>
+</urlset>"#;
+        let map = sitemap(xml).unwrap();
+        assert_eq!(map.len(), 1);
+        assert!(map.contains(url().as_str()));
+    }
+    #[test]
+    fn robots_sitemap_directive_handles_bom_and_comments() {
+        assert_eq!(
+            sitemap_directive("\u{feff}Sitemap: https://example.org/custom.xml # main\n"),
+            Some("https://example.org/custom.xml")
+        );
+        assert_eq!(
+            sitemap_directive(
+                "# Sitemap: https://example.org/ignored.xml\nSitemap:   \nSitemap: /real.xml\n"
+            ),
+            Some("/real.xml")
+        );
     }
 }

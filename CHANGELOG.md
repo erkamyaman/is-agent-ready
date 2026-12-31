@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Parse standard namespaced XML sitemaps and BOM/commented `Sitemap:` lines in `--seo`, follow DNS CNAME chains in DNS-AID responses, preserve query strings and validate schemes/credentials in advertised active endpoints, match `Cache-Control: no-store` and Agent Card JSON media types strictly, and escape Unicode line/bidi separators in plain report output.
+
 - Static previews accept repeatable `--path` arguments to check selected pages beyond the homepage before and after the changes.
 
 - Add a launch guide to the skill: what stops a launch, checks across many pages, PageSpeed, Ahrefs, Bing Webmaster Tools, IndexNow, Yandex, cookie banners, mail records and legal pages.

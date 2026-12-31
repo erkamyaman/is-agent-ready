@@ -589,9 +589,10 @@ fn plain(s: &str) -> String {
     s.chars()
         .map(|c| match c {
             c if c.is_control() => c.escape_default().to_string(),
-            '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}' => {
-                c.escape_unicode().to_string()
-            }
+            '\u{061C}'
+            | '\u{200B}'..='\u{200F}'
+            | '\u{2028}'..='\u{202E}'
+            | '\u{2066}'..='\u{2069}' => c.escape_unicode().to_string(),
             c => c.to_string(),
         })
         .collect()
@@ -650,8 +651,11 @@ mod tests {
     }
     #[test]
     fn remote_text_cannot_draw_lines() {
-        let row = plain("1.0\r\u{1b}[2K\nok A2A agent card\u{202e}");
-        assert_eq!(row, "1.0\\r\\u{1b}[2K\\nok A2A agent card\\u{202e}");
+        let row = plain("1.0\r\u{1b}[2K\nok A2A agent card\u{202e}\u{2028}\u{2029}\u{061c}");
+        assert_eq!(
+            row,
+            "1.0\\r\\u{1b}[2K\\nok A2A agent card\\u{202e}\\u{2028}\\u{2029}\\u{61c}"
+        );
         assert!(!row.chars().any(char::is_control));
     }
 

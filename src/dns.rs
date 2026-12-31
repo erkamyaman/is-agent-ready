@@ -7,6 +7,7 @@ pub const RESOLVERS: [(&str, &str); 2] = [
     ("cloudflare", "https://cloudflare-dns.com/dns-query"),
     ("google", "https://dns.google/dns-query"),
 ];
+pub const CNAME: u16 = 5;
 pub const TXT: u16 = 16;
 pub const SVCB: u16 = 64;
 const MESSAGE: &str = "application/dns-message";
@@ -139,14 +140,40 @@ pub fn parse(message: &[u8], name: &str, kind: u16) -> Result<Answer> {
         signed: flags & 0x20 != 0,
         ..Answer::default()
     };
-    let wanted = format!("{}.", name.trim_end_matches('.').to_ascii_lowercase());
+    let mut wanted = format!("{}.", name.trim_end_matches('.').to_ascii_lowercase());
+    let mut cnames: BTreeMap<String, String> = BTreeMap::new();
+    let mut records: Vec<(String, u16, &[u8])> = Vec::new();
     for _ in 0..answers {
         let owner = c.name()?;
         let found = c.u16()?;
         c.take(6)?;
         let len = usize::from(c.u16()?);
+        let rdata_start = c.at;
         let data = c.take(len)?;
-        if owner != wanted || found != kind {
+        if found == CNAME {
+            let mut target_cursor = Cursor {
+                data: message,
+                at: rdata_start,
+            };
+            let target = target_cursor.name()?;
+            ensure!(
+                target_cursor.at == rdata_start + len,
+                "Malformed CNAME record"
+            );
+            cnames.entry(owner).or_insert(target);
+        } else if found == kind {
+            records.push((owner, found, data));
+        }
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    while seen.insert(wanted.clone()) {
+        let Some(next) = cnames.get(&wanted) else {
+            break;
+        };
+        wanted = next.clone();
+    }
+    for (owner, _, data) in records {
+        if owner != wanted {
             continue;
         }
         if kind == SVCB {
@@ -504,5 +531,52 @@ pub mod tests {
         let mut r = service("example.com.", &["h2"]);
         r.params.insert(0, vec![0, 1, 0, 4]);
         assert_eq!(r.issues(), ["mandatory names key 4, which is not there"]);
+    }
+
+    #[test]
+    fn a_response_follows_cname_chain_to_svcb() {
+        let name = "_index._agents.example.com";
+        let q = question(name, SVCB).unwrap();
+        let q_end = 12 + name.len() + 2 + 4;
+        // Two answers: CNAME -> target.example.com. (compressed), then SVCB at target.example.com.
+        let mut m = vec![0, 0, 0x81, 0xa0, 0, 1, 0, 2, 0, 0, 0, 0];
+        m.extend(&q[12..q_end]);
+        // Offset of "example.com." inside question: 12 + 7 ("_index") + 8 ("_agents") = 27
+        let cname_rdata = [6, b't', b'a', b'r', b'g', b'e', b't', 0xc0, 27];
+        let target_offset = (m.len() + 12) as u16;
+        m.extend([
+            0xc0,
+            12,
+            0,
+            5,
+            0,
+            1,
+            0,
+            0,
+            1,
+            44,
+            0,
+            cname_rdata.len() as u8,
+        ]);
+        m.extend(cname_rdata);
+        let ptr = (0xc000 | target_offset).to_be_bytes();
+        m.extend([
+            ptr[0],
+            ptr[1],
+            0,
+            64,
+            0,
+            1,
+            0,
+            0,
+            1,
+            44,
+            0,
+            INDEX.len() as u8,
+        ]);
+        m.extend(INDEX);
+        let a = parse(&m, name, SVCB).unwrap();
+        assert_eq!(a.svcb.len(), 1);
+        assert_eq!(a.svcb[0].target, "example.com.");
     }
 }

@@ -307,10 +307,13 @@ impl Audit {
     fn here(&self, url: &Value) -> Result<String> {
         let url = Url::parse(url.as_str().context("An address is missing")?)?;
         ensure!(
-            self.local() || url.origin() == self.base.origin(),
+            matches!(url.scheme(), "http" | "https")
+                && url.username().is_empty()
+                && url.password().is_none()
+                && (self.local() || url.origin() == self.base.origin()),
             "{url} is on another host and was not called"
         );
-        Ok(url.path().to_owned())
+        Ok(page_of(&url))
     }
     fn post(&self, path: &str, headers: &[(&str, &str)], body: String) -> Result<Reply> {
         let mut req = self.client.post(resolve(&self.base, path)?).body(body);
@@ -870,6 +873,42 @@ mod tests {
         for address in ["https://example.com//a?x=1", "https://example.com/a?x=1"] {
             let address = Url::parse(address).unwrap();
             assert_eq!(resolve(&address, &page_of(&address)).unwrap(), address);
+        }
+    }
+    #[test]
+    fn here_preserves_query_and_rejects_unsafe_urls() {
+        let remote = Audit {
+            base: Url::parse("https://example.org").unwrap(),
+            client: Client::new(),
+        };
+        assert_eq!(
+            remote
+                .here(&json!("https://example.org/a2a?v=1#frag"))
+                .unwrap(),
+            "/a2a?v=1"
+        );
+        assert_eq!(
+            remote.here(&json!("https://example.org//a2a")).unwrap(),
+            "/.//a2a"
+        );
+        assert!(remote.here(&json!("https://other.example/a2a")).is_err());
+
+        let local = Audit {
+            base: Url::parse("http://127.0.0.1:8080").unwrap(),
+            client: Client::new(),
+        };
+        assert_eq!(
+            local
+                .here(&json!("https://example.org/oauth/token?tenant=1"))
+                .unwrap(),
+            "/oauth/token?tenant=1"
+        );
+        for bad in [
+            "file:///etc/passwd",
+            "javascript:alert(1)",
+            "https://user:pass@example.org/a2a",
+        ] {
+            assert!(local.here(&json!(bad)).is_err(), "{bad}");
         }
     }
     #[test]
