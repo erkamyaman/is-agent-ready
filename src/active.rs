@@ -12,6 +12,19 @@ impl Steps {
     }
 }
 
+fn has_no_store(headers: &reqwest::header::HeaderMap) -> bool {
+    headers
+        .get_all("cache-control")
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .flat_map(|v| v.split(','))
+        .any(|part| {
+            part.split('=')
+                .next()
+                .is_some_and(|name| name.trim().eq_ignore_ascii_case("no-store"))
+        })
+}
+
 struct Identity {
     assertion: String,
     token: String,
@@ -249,7 +262,7 @@ impl Audit {
             .to_owned();
         steps.add(
             "keeps tokens out of caches",
-            r.header("cache-control").contains("no-store"),
+            has_no_store(&r.headers),
             r.header("cache-control"),
         );
 
@@ -299,5 +312,26 @@ impl Audit {
             format!("HTTP {}", r.status),
         );
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use reqwest::header::HeaderMap;
+
+    #[test]
+    fn no_store_cache_control_is_matched_as_case_insensitive_directive() {
+        let with = |values: &[&str]| {
+            let mut h = HeaderMap::new();
+            for v in values {
+                h.append("cache-control", v.parse().unwrap());
+            }
+            h
+        };
+        assert!(has_no_store(&with(&["No-Store"])));
+        assert!(has_no_store(&with(&["private", "max-age=0, NO-STORE"])));
+        assert!(!has_no_store(&with(&["x-no-store-extra"])));
+        assert!(!has_no_store(&with(&["private, no-cache"])));
     }
 }

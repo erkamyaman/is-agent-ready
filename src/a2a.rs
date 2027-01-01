@@ -13,7 +13,7 @@ impl Audit {
             return Ok(json!({"found": false, "status": reply.status}));
         };
         let mut issues = card_issues(&card);
-        if !reply.mime().contains("json") {
+        if !reply.json_type() {
             issues.push(format!("the card is served as {}", reply.mime()));
         }
         if reply.header("cache-control").is_empty() && reply.header("etag").is_empty() {
@@ -208,5 +208,12 @@ mod tests {
     fn tools_without_a_skill_are_named() {
         let tools = json!([{"name": "search_docs"}, {"name": "get_billing_report"}]);
         assert_eq!(unmatched(&tools, &card()["skills"]), ["get_billing_report"]);
+    }
+    #[test]
+    fn card_json_media_type_is_checked_strictly() {
+        use crate::tests::reply;
+        assert!(reply(200, "Application/JSON; charset=utf-8", "{}").json_type());
+        assert!(reply(200, "application/problem+json", "{}").json_type());
+        assert!(!reply(200, "text/plain; note=json", "{}").json_type());
     }
 }
